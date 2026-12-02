@@ -1,0 +1,218 @@
+{
+  "logoSha256": "20a1e4fe844e2007e9fb9ae16bff721304c12f07bb09629fd99649a3c20d2d2d",
+  "cases": [
+    {
+      "name": "submit_once",
+      "action": "submit_image",
+      "input": {
+        "prompt": "A small hand-painted map on a desk.",
+        "model": "qwen-image-3.0",
+        "confirmed": true
+      },
+      "route": "/qwen-image/images",
+      "request": {
+        "model": "qwen-image-3.0",
+        "prompt": "A small hand-painted map on a desk.",
+        "size": "1024*1024",
+        "n": 1,
+        "watermark": false,
+        "async": true
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "task_id": "qwen-image-fixture-original",
+          "trace_id": "fixture-submit-trace"
+        }
+      },
+      "expected": {
+        "taskId": "qwen-image-fixture-original",
+        "traceId": "fixture-submit-trace"
+      },
+      "error": null
+    },
+    {
+      "name": "pending_original",
+      "action": "get_qwen_image_task",
+      "input": {
+        "taskId": "qwen-image-fixture-original"
+      },
+      "route": "/qwen-image/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "qwen-image-fixture-original"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "qwen-image-fixture-original",
+          "trace_id": "fixture-lookup-trace",
+          "finished_at": null,
+          "response": {
+            "success": true,
+            "task_id": "qwen-image-fixture-original",
+            "data": [
+              {
+                "image_url": "https://example.com/qwen-result.png"
+              }
+            ]
+          },
+          "status": "processing"
+        }
+      },
+      "expected": {
+        "taskId": "qwen-image-fixture-original",
+        "status": "pending",
+        "imageUrl": null,
+        "traceId": "fixture-lookup-trace"
+      },
+      "error": null
+    },
+    {
+      "name": "succeeded_original",
+      "action": "get_qwen_image_task",
+      "input": {
+        "taskId": "qwen-image-fixture-original"
+      },
+      "route": "/qwen-image/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "qwen-image-fixture-original"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "qwen-image-fixture-original",
+          "trace_id": "fixture-lookup-trace",
+          "finished_at": 12345,
+          "response": "{\"success\": true, \"task_id\": \"qwen-image-fixture-original\", \"data\": [{\"image_url\": \"https://example.com/qwen-result.png\"}]}"
+        }
+      },
+      "expected": {
+        "taskId": "qwen-image-fixture-original",
+        "status": "succeeded",
+        "imageUrl": "https://example.com/qwen-result.png",
+        "traceId": "fixture-lookup-trace"
+      },
+      "error": null
+    },
+    {
+      "name": "failed_task",
+      "action": "get_qwen_image_task",
+      "input": {
+        "taskId": "qwen-image-fixture-failed"
+      },
+      "route": "/qwen-image/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "qwen-image-fixture-failed"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "qwen-image-fixture-failed",
+          "trace_id": "fixture-lookup-trace",
+          "finished_at": 12345,
+          "response": {
+            "error": {
+              "message": "fixture job failed"
+            }
+          }
+        }
+      },
+      "expected": {
+        "taskId": "qwen-image-fixture-failed",
+        "status": "failed",
+        "imageUrl": null,
+        "traceId": "fixture-lookup-trace"
+      },
+      "error": null
+    },
+    {
+      "name": "mismatched_task",
+      "action": "get_qwen_image_task",
+      "input": {
+        "taskId": "qwen-image-fixture-exact"
+      },
+      "route": "/qwen-image/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "qwen-image-fixture-exact"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "wrong-fixture-task",
+          "trace_id": "fixture-lookup-trace",
+          "finished_at": 12345,
+          "response": {
+            "success": true,
+            "task_id": "qwen-image-fixture-original",
+            "data": [
+              {
+                "image_url": "https://example.com/qwen-result.png"
+              }
+            ]
+          }
+        }
+      },
+      "expected": null,
+      "error": "requested original task ID"
+    },
+    {
+      "name": "rate_limited_once",
+      "action": "submit_image",
+      "input": {
+        "prompt": "Rate limit fixture.",
+        "model": "qwen-image-3.0-pro",
+        "confirmed": true
+      },
+      "route": "/qwen-image/images",
+      "request": {
+        "model": "qwen-image-3.0-pro",
+        "prompt": "Rate limit fixture.",
+        "size": "1024*1024",
+        "n": 1,
+        "watermark": false,
+        "async": true
+      },
+      "response": {
+        "status": 429,
+        "body": {
+          "error": "fixture rate limit"
+        }
+      },
+      "expected": null,
+      "error": "HTTP 429"
+    },
+    {
+      "name": "invalid_model",
+      "action": "submit_image",
+      "input": {
+        "prompt": "A small hand-painted map on a desk.",
+        "model": "unverified",
+        "confirmed": true
+      },
+      "route": "/qwen-image/images",
+      "request": null,
+      "response": null,
+      "expected": null,
+      "error": "Choose Qwen Image 3.0 or 3.0 Pro"
+    },
+    {
+      "name": "requires_confirmation",
+      "action": "submit_image",
+      "input": {
+        "prompt": "A small hand-painted map on a desk.",
+        "model": "qwen-image-3.0",
+        "confirmed": false
+      },
+      "route": "/qwen-image/images",
+      "request": null,
+      "response": null,
+      "expected": null,
+      "error": "Confirm the billable generation"
+    }
+  ]
+}
