@@ -36,7 +36,7 @@
             "pieceName": "@acedatacloud/piece-qwen-image",
             "actionName": "submit_image",
             "sampleData": {},
-            "pieceVersion": "0.1.0",
+            "pieceVersion": "0.1.1",
             "propertySettings": {
               "prompt": {
                 "type": "MANUAL"
@@ -72,7 +72,7 @@
                 "taskId": "{{step_1['output']['taskId']}}"
               },
               "pieceName": "@acedatacloud/piece-qwen-image",
-              "pieceVersion": "0.1.0",
+              "pieceVersion": "0.1.1",
               "actionName": "get_qwen_image_task",
               "sampleData": {},
               "propertySettings": {
