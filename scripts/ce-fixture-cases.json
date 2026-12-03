@@ -65,7 +65,8 @@
         "taskId": "qwen-image-fixture-original",
         "status": "pending",
         "imageUrl": null,
-        "traceId": "fixture-lookup-trace"
+        "traceId": "fixture-lookup-trace",
+        "imageUrls": []
       },
       "error": null
     },
@@ -93,9 +94,199 @@
         "taskId": "qwen-image-fixture-original",
         "status": "succeeded",
         "imageUrl": "https://example.com/qwen-result.png",
-        "traceId": "fixture-lookup-trace"
+        "traceId": "fixture-lookup-trace",
+        "imageUrls": [
+          "https://example.com/qwen-result.png"
+        ]
       },
       "error": null
+    },
+    {
+      "name": "preview_without_finished_at",
+      "action": "get_qwen_image_task",
+      "input": {
+        "taskId": "qwen-preview-id"
+      },
+      "route": "/qwen-image/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "qwen-preview-id"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "qwen-preview-id",
+          "trace_id": "fixture-lookup-trace",
+          "response": {
+            "success": true,
+            "task_id": "qwen-preview-id",
+            "data": [
+              {
+                "image_url": "https://example.com/qwen-result.png"
+              }
+            ],
+            "status": "succeeded"
+          },
+          "status": "succeeded"
+        }
+      },
+      "expected": {
+        "taskId": "qwen-preview-id",
+        "status": "pending",
+        "imageUrl": null,
+        "traceId": "fixture-lookup-trace",
+        "imageUrls": []
+      },
+      "error": null
+    },
+    {
+      "name": "submit_reference_edit",
+      "action": "submit_image",
+      "input": {
+        "prompt": "Make the chair blue.",
+        "model": "qwen-image-3.0-pro",
+        "confirmed": true,
+        "referenceImages": "[\"https://example.com/front.png\",\"https://example.com/side.png\"]",
+        "outputSize": "1536*1024",
+        "imageCount": 2
+      },
+      "route": "/qwen-image/images",
+      "request": {
+        "model": "qwen-image-3.0-pro",
+        "prompt": "Make the chair blue.",
+        "size": "1536*1024",
+        "n": 2,
+        "watermark": false,
+        "async": true,
+        "image_urls": [
+          "https://example.com/front.png",
+          "https://example.com/side.png"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "task_id": "qwen-edit-id",
+          "trace_id": "fixture-edit-trace"
+        }
+      },
+      "expected": {
+        "taskId": "qwen-edit-id",
+        "traceId": "fixture-edit-trace"
+      },
+      "error": null
+    },
+    {
+      "name": "multiple_finished_images",
+      "action": "get_qwen_image_task",
+      "input": {
+        "taskId": "qwen-multi-id"
+      },
+      "route": "/qwen-image/tasks",
+      "request": {
+        "action": "retrieve",
+        "id": "qwen-multi-id"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "qwen-multi-id",
+          "trace_id": "fixture-multi-trace",
+          "finished_at": 12345,
+          "response": {
+            "success": true,
+            "task_id": "qwen-multi-id",
+            "data": [
+              {
+                "image_url": "https://example.com/one.png"
+              },
+              {
+                "image_url": "https://example.com/two.png"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "taskId": "qwen-multi-id",
+        "status": "succeeded",
+        "imageUrl": "https://example.com/one.png",
+        "imageUrls": [
+          "https://example.com/one.png",
+          "https://example.com/two.png"
+        ],
+        "traceId": "fixture-multi-trace"
+      },
+      "error": null
+    },
+    {
+      "name": "reject_four_references",
+      "action": "submit_image",
+      "input": {
+        "prompt": "A chair",
+        "confirmed": true,
+        "referenceImages": "[\"https://example.com/1.png\",\"https://example.com/2.png\",\"https://example.com/3.png\",\"https://example.com/4.png\"]"
+      },
+      "route": "/qwen-image/images",
+      "request": null,
+      "response": {
+        "status": 200,
+        "body": {}
+      },
+      "expected": null,
+      "error": "1–3"
+    },
+    {
+      "name": "reject_insecure_reference",
+      "action": "submit_image",
+      "input": {
+        "prompt": "A chair",
+        "confirmed": true,
+        "referenceImages": "http://example.com/image.png"
+      },
+      "route": "/qwen-image/images",
+      "request": null,
+      "response": {
+        "status": 200,
+        "body": {}
+      },
+      "expected": null,
+      "error": "HTTPS"
+    },
+    {
+      "name": "reject_bad_size",
+      "action": "submit_image",
+      "input": {
+        "prompt": "A chair",
+        "confirmed": true,
+        "outputSize": "128*128"
+      },
+      "route": "/qwen-image/images",
+      "request": null,
+      "response": {
+        "status": 200,
+        "body": {}
+      },
+      "expected": null,
+      "error": "supported pixel area"
+    },
+    {
+      "name": "reject_bad_count",
+      "action": "submit_image",
+      "input": {
+        "prompt": "A chair",
+        "confirmed": true,
+        "imageCount": 7
+      },
+      "route": "/qwen-image/images",
+      "request": null,
+      "response": {
+        "status": 200,
+        "body": {}
+      },
+      "expected": null,
+      "error": "1 to 6"
     },
     {
       "name": "failed_task",
@@ -125,7 +316,8 @@
         "taskId": "qwen-image-fixture-failed",
         "status": "failed",
         "imageUrl": null,
-        "traceId": "fixture-lookup-trace"
+        "traceId": "fixture-lookup-trace",
+        "imageUrls": []
       },
       "error": null
     },

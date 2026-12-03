@@ -6,7 +6,7 @@ import { getQwenImageTask } from './lib/actions/get-task';
 export const qwenImage = createPiece({
   displayName: 'Qwen Image',
   description:
-    'Create a Qwen image from text and retrieve its original task through Ace Data Cloud.',
+    'Create or edit Qwen images and retrieve the original task through Ace Data Cloud.',
   logoUrl:
     'https://raw.githubusercontent.com/AceDataCloud/QwenImageDify/17122668ded260cd2ad193bc8841277d8e1554f2/_assets/icon.png',
   authors: ['Ace Data Cloud'],

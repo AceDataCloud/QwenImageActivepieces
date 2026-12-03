@@ -16,7 +16,6 @@ const pending = new Set([
   'waiting'
 ]);
 const failed = new Set(['failed', 'failure', 'error', 'cancelled', 'canceled', 'rejected']);
-const completed = new Set(['succeeded', 'success', 'complete', 'completed', 'finished']);
 
 function object(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -38,9 +37,43 @@ function text(value: unknown) {
 }
 
 function isHttpsUrl(value: unknown): value is string {
-  if (typeof value !== 'string' || !URL.canParse(value)) return false;
+  if (typeof value !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(value) || !URL.canParse(value)) return false;
   const url = new URL(value);
   return url.protocol === 'https:' && !url.username && !url.password;
+}
+
+function referenceImages(value: unknown): string[] | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  let items: unknown;
+  if (Array.isArray(value)) {
+    items = value;
+  } else if (typeof value === 'string') {
+    const input = value.trim();
+    if (!input) return undefined;
+    if (input.startsWith('[')) {
+      try { items = JSON.parse(input); } catch { throw new Error('Enter reference images as URLs or a JSON array.'); }
+    } else {
+      items = input.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+    }
+  } else {
+    throw new Error('Enter 1–3 reference image URLs.');
+  }
+  if (!Array.isArray(items) || items.length < 1 || items.length > 3 || !items.every(isHttpsUrl)) {
+    throw new Error('Enter 1–3 public HTTPS reference image URLs without credentials.');
+  }
+  return items;
+}
+
+function outputSize(value: unknown): string {
+  const size = value === undefined || value === null || value === '' ? '1024*1024' : text(value).trim();
+  if (!/^\d+\*\d+$/.test(size)) throw new Error('Enter size as WIDTH*HEIGHT.');
+  const [width, height] = size.split('*').map(Number);
+  const area = width * height;
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0 ||
+      area < 512 * 512 || area > 2048 * 2048 || width / height < 1 / 8 || width / height > 8) {
+    throw new Error('Choose a size within the supported pixel area and aspect ratio.');
+  }
+  return size;
 }
 
 async function post(path: 'images' | 'tasks', body: Record<string, unknown>, apiKey: string) {
@@ -65,10 +98,15 @@ export async function submitImage(input: Record<string, unknown>, apiKey: string
     throw new Error('Choose Qwen Image 3.0 or 3.0 Pro.');
   if (input.confirmed !== true)
     throw new Error('Confirm the billable generation before submitting a Qwen Image task.');
-  // Only the confirmed single-image parameters reach the public endpoint.
+  const size = outputSize(input.outputSize);
+  const count = input.imageCount ?? 1;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 6)
+    throw new Error('Choose an image count from 1 to 6.');
+  const references = referenceImages(input.referenceImages);
   const body = await post(
     'images',
-    { model, prompt, size: '1024*1024', n: 1, watermark: false, async: true },
+    { model, prompt, size, n: count, watermark: false, async: true,
+      ...(references ? { image_urls: references } : {}) },
     apiKey
   );
   const taskId = text(body?.task_id);
@@ -101,7 +139,8 @@ export async function retrieveTask(taskIdValue: unknown, apiKey: string) {
   const output = {
     taskId,
     traceId: text(task.trace_id) || text(response?.trace_id),
-    imageUrl: null as string | null
+    imageUrl: null as string | null,
+    imageUrls: [] as string[]
   };
   if (pending.has(outerState)) return { ...output, status: 'pending' };
   if (
@@ -114,23 +153,15 @@ export async function retrieveTask(taskIdValue: unknown, apiKey: string) {
   ) {
     return { ...output, status: 'failed' };
   }
-  if (task.finished_at === null || pending.has(innerState)) return { ...output, status: 'pending' };
-  // Current worker responses can omit status; a recorded finish and the image are both required.
-  const finished =
-    typeof task.finished_at === 'number' &&
-    Number.isFinite(task.finished_at) &&
-    task.finished_at > 0;
-  if (!finished && !completed.has(outerState) && !completed.has(innerState))
+  if (task.finished_at === null || task.finished_at === undefined || pending.has(innerState))
     return { ...output, status: 'pending' };
+  if (typeof task.finished_at !== 'number' || !Number.isFinite(task.finished_at) || task.finished_at <= 0)
+    throw new Error('The task returned an invalid completion time.');
   const data = response?.data;
-  const candidates = [response?.image_url, object(data)?.image_url];
-  if (Array.isArray(data)) {
-    for (const item of data) {
-      const image = object(item);
-      candidates.push(image?.image_url, image?.url);
-    }
-  }
-  const imageUrl = candidates.find(isHttpsUrl);
-  if (!imageUrl) throw new Error('The completed Qwen Image task has no usable HTTPS image.');
-  return { ...output, status: 'succeeded', imageUrl };
+  const candidates = Array.isArray(data) && data.length
+    ? data.map((item) => object(item)?.image_url ?? object(item)?.url)
+    : [response?.image_url ?? object(data)?.image_url];
+  if (!candidates.length || !candidates.every(isHttpsUrl))
+    throw new Error('The completed Qwen Image task has no usable HTTPS image.');
+  return { ...output, status: 'succeeded', imageUrl: candidates[0], imageUrls: candidates };
 }

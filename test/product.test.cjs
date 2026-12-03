@@ -87,3 +87,55 @@ test('detects an absent HTTPS image in a finished task', async () => {
     httpClient.sendRequest = original;
   }
 });
+
+test('a successful preview without a completion time remains pending', async () => {
+  const original = httpClient.sendRequest;
+  httpClient.sendRequest = async () => ({
+    status: 200,
+    body: {
+      id: 'public-task-id',
+      response: { success: true, status: 'succeeded', data: [{ image_url: 'https://example.com/preview.png' }] }
+    }
+  });
+  try {
+    const result = await getQwenImageTask.run({ auth, propsValue: { taskId: 'public-task-id' } });
+    assert.equal(result.status, 'pending');
+    assert.equal(result.imageUrl, null);
+    assert.deepEqual(result.imageUrls, []);
+  } finally {
+    httpClient.sendRequest = original;
+  }
+});
+
+test('accepts three mapped reference URLs and the documented output bounds', async () => {
+  const original = httpClient.sendRequest;
+  let request;
+  httpClient.sendRequest = async (value) => { request = value; return { status: 200, body: { task_id: 'edit-id' } }; };
+  try {
+    await submitImageAction.run({ auth, propsValue: {
+      prompt: 'Edit the subject', confirmed: true, imageCount: 6, outputSize: '2048*2048',
+      referenceImages: ['https://example.com/1.png', 'https://example.com/2.png', 'https://example.com/3.png']
+    } });
+    assert.equal(request.body.n, 6);
+    assert.equal(request.body.size, '2048*2048');
+    assert.deepEqual(request.body.image_urls, ['https://example.com/1.png', 'https://example.com/2.png', 'https://example.com/3.png']);
+  } finally {
+    httpClient.sendRequest = original;
+  }
+});
+
+test('rejects invalid completion time or a partially invalid image list', async () => {
+  const original = httpClient.sendRequest;
+  const responses = [
+    { id: 'public-task-id', finished_at: 'later', response: { data: [{ image_url: 'https://example.com/one.png' }] } },
+    { id: 'public-task-id', finished_at: 12345, response: { data: [{ image_url: 'https://example.com/one.png' }, { image_url: 'http://example.com/two.png' }] } }
+  ];
+  httpClient.sendRequest = async () => ({ status: 200, body: responses.shift() });
+  try {
+    const context = { auth, propsValue: { taskId: 'public-task-id' } };
+    await assert.rejects(getQwenImageTask.run(context), /completion time/);
+    await assert.rejects(getQwenImageTask.run(context), /no usable HTTPS image/);
+  } finally {
+    httpClient.sendRequest = original;
+  }
+});
